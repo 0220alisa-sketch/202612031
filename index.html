@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 海島市區與海洋世界 — 集章考題互動版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #bde0fe;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    /* 玩家頭頂常駐暱稱 */
+    #playerNameTag {
+      position: fixed;
+      transform: translate(-50%, -100%);
+      background: rgba(255, 255, 255, 0.92);
+      color: #1d3557;
+      border: 2px solid #ffd166;
+      border-radius: 999px;
+      padding: 3px 11px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+      z-index: 15;
+      display: none;
+    }
+
+    /* 左上角狀態、集章打勾進度與功能按鈕列 */
+    #topHud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+      max-width: min(560px, 94vw);
+    }
+
+    #hudTopRow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #stampProgressBar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #ff9e00;
+      border-radius: 14px;
+      padding: 7px 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      font-size: 13px;
+      font-weight: 700;
+      color: #1d3557;
+    }
+
+    .stamp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #fff3e0;
+      border: 1.5px solid #ff9e00;
+      color: #9c4200;
+      font-size: 12px;
+    }
+
+    .stamp-chip.done {
+      background: #ff9e00;
+      border-color: #e85d04;
+      color: #ffffff;
+    }
+
+    #allCompleteBanner {
+      display: none;
+      background: linear-gradient(135deg, #ff9e00, #ff5d8f);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 6px 16px rgba(255, 112, 166, 0.35);
+    }
+
+    .hud-pill {
+      background: rgba(255, 255, 255, 0.9);
+      color: #1d3557;
+      border: 2px solid #ff8fab;
+      border-radius: 12px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      background: linear-gradient(135deg, #ff70a6, #ff9770);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(255, 112, 166, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+
+    .hud-btn.secondary {
+      background: linear-gradient(135deg, #3a86ff, #00bbf9);
+      box-shadow: 0 4px 12px rgba(58, 134, 255, 0.32);
+    }
+
+    /* 生活常識四選一考題視窗 */
+    #quizModal {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(520px, 92vw);
+      background: rgba(255, 250, 245, 0.99);
+      border: 3px solid #ff9e00;
+      border-radius: 22px;
+      padding: 20px 22px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
+      z-index: 45;
+      display: none;
+    }
+
+    #quizHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    #quizSpotTitle {
+      font-size: 14px;
+      font-weight: 800;
+      color: #e85d04;
+      background: #fff3e0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1.5px solid #ff9e00;
+    }
+
+    #closeQuizBtn {
+      background: #1d3557;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #quizQuestion {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.5;
+      color: #1d3557;
+      margin-bottom: 14px;
+    }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 9px;
+    }
+
+    .quiz-option-btn {
+      text-align: left;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 2px solid #ffd166;
+      background: #ffffff;
+      color: #1d3557;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .quiz-option-btn:hover {
+      background: #fff8e7;
+      border-color: #ff9e00;
+      transform: translateX(3px);
+    }
+
+    #quizFeedback {
+      margin-top: 12px;
+      min-height: 24px;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .feedback-wrong {
+      color: #d90429;
+    }
+
+    .feedback-right {
+      color: #2b9348;
+    }
+
+    /* 開場 / 重設玩家形象視窗 */
+    #creatorOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 24, 48, 0.45);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    #creatorModal {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      background: rgba(255, 250, 245, 0.98);
+      border: 3px solid #ffd166;
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+      max-width: 780px;
+      width: 100%;
+      align-items: center;
+    }
+
+    #previewColumn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      flex: 0 0 250px;
+      margin: 0 auto;
+    }
+
+    #previewBox {
+      width: 240px;
+      height: 240px;
+      border-radius: 20px;
+      border: 3px solid #ff8fab;
+      background: linear-gradient(180deg, #caf0f8 0%, #fff1e6 100%);
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 0 18px rgba(255, 255, 255, 0.7), 0 8px 20px rgba(0, 0, 0, 0.12);
+    }
+
+    #previewLabel {
+      font-size: 13px;
+      font-weight: 700;
+      color: #594a4e;
+    }
+
+    #formColumn {
+      flex: 1 1 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    #formColumn h2 {
+      font-size: 21px;
+      color: #1d3557;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #2b2d42;
+    }
+
+    .field-row input[type="text"] {
+      flex: 1;
+      max-width: 220px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid #cbd5e1;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .field-row input[type="text"]:focus {
+      border-color: #ff70a6;
+    }
+
+    .field-row input[type="color"] {
+      width: 54px;
+      height: 34px;
+      border: 2px solid #ffd166;
+      border-radius: 8px;
+      background: none;
+      cursor: pointer;
+    }
+
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(130px, 1fr));
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border: 2px solid #f1f5f9;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #1d3557;
+      cursor: pointer;
+    }
+
+    .toggle-item input {
+      width: 16px;
+      height: 16px;
+      accent-color: #ff70a6;
+      cursor: pointer;
+    }
+
+    #startGameBtn {
+      margin-top: 4px;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ff5d8f, #ffbe0b);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(255, 93, 143, 0.35);
+    }
+
+    /* 島民日常問候對話框 */
+    #dialogueBox {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      width: min(560px, 92vw);
+      background: rgba(255, 250, 245, 0.97);
+      border: 3px solid #ffd166;
+      border-radius: 20px;
+      padding: 16px 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+      z-index: 35;
+      display: none;
+    }
+
+    #dialogueHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    #dialogueSpeaker {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ff5d8f;
+    }
+
+    #closeDialogueBtn {
+      background: #1d3557;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #dialogueText {
+      font-size: 15px;
+      line-height: 1.55;
+      color: #1d3557;
+    }
+  </style>
+</head>
+<body>
+  <!-- 玩家頭頂常駐暱稱標籤 -->
+  <div id="playerNameTag">冒險者</div>
+
+  <!-- 左上角 HUD、集章打勾進度與按鍵 -->
+  <div id="topHud">
+    <div id="hudTopRow">
+      <div id="statusBadge" class="hud-pill">狀態：陸地探索</div>
+      <button id="openCreatorBtn" class="hud-btn" type="button">設定形象</button>
+      <button id="resetZoomBtn" class="hud-btn secondary" type="button">重設視角</button>
+    </div>
+    <div id="stampProgressBar">
+      <span>集章進度：</span>
+      <span id="stampChipsContainer"></span>
+    </div>
+    <div id="allCompleteBanner">🎉 恭喜！5 個集章考題全部答對，集章挑戰完成！</div>
+  </div>
+
+  <!-- 生活常識四選一考題視窗 -->
+  <div id="quizModal">
+    <div id="quizHeader">
+      <span id="quizSpotTitle">集章考題</span>
+      <button id="closeQuizBtn" type="button">關閉</button>
+    </div>
+    <p id="quizQuestion"></p>
+    <div id="quizOptions" class="quiz-options"></div>
+    <div id="quizFeedback"></div>
+  </div>
+
+  <!-- 開場 / 重設玩家形象視窗 + 旁側正方形形象展示視窗 -->
+  <div id="creatorOverlay">
+    <div id="creatorModal">
+      <div id="previewColumn">
+        <div id="previewBox"></div>
+        <div id="previewLabel">即時形象展示（可拖曳旋轉預覽）</div>
+      </div>
+
+      <div id="formColumn">
+        <h2>設定你的島嶼玩家形象</h2>
+
+        <div class="field-row">
+          <label for="nicknameInput">玩家暱稱</label>
+          <input id="nicknameInput" type="text" maxlength="12" value="小島旅人" placeholder="輸入暱稱" />
+        </div>
+
+        <div class="field-row">
+          <label for="shirtColorInput">上衣顏色</label>
+          <input id="shirtColorInput" type="color" value="#ff70a6" />
+        </div>
+
+        <div class="field-row">
+          <label for="hairColorInput">頭髮顏色</label>
+          <input id="hairColorInput" type="color" value="#3d2c2e" />
+        </div>
+
+        <div class="toggle-grid">
+          <label class="toggle-item">
+            <input id="hasHatInput" type="checkbox" checked />
+            <span>戴帽子</span>
+          </label>
+          <label class="toggle-item">
+            <input id="hasBackpackInput" type="checkbox" checked />
+            <span>背背包</span>
+          </label>
+          <label class="toggle-item">
+            <input id="hasPetInput" type="checkbox" checked />
+            <span>帶著寵物</span>
+          </label>
+          <label class="toggle-item">
+            <input id="hasFishingRodInput" type="checkbox" checked />
+            <span>帶釣竿</span>
+          </label>
+        </div>
+
+        <button id="startGameBtn" type="button">進入世界並開始探索</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 島民問候日常對話框 -->
+  <div id="dialogueBox">
+    <div id="dialogueHeader">
+      <span id="dialogueSpeaker">島民</span>
+      <button id="closeDialogueBtn" type="button">關閉</button>
+    </div>
+    <p id="dialogueText">你好呀！歡迎來到海島市區！</p>
+  </div>
+
+  <!-- 引入 p5.js 核心函式庫 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <!-- 引入 Three.js r128 函式庫 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- 引入主程式 sketch.js -->
+  <script src="sketch.js"></script>
+</body>
+</html>
